@@ -1,60 +1,69 @@
-# mise — Hospitality talent marketplace (MVP)
+# mise — Hospitality talent marketplace
 
-A lightweight, responsive MVP concept for connecting hospitality talent with independent cafés and food businesses.
+mise connects hospitality talent with independent cafés, restaurants, bakeries and food businesses.
 
-## Included in this first release
+## Backend: Node.js, Express and SQLite
 
-### Candidate experience
-- Discover hospitality roles and filter by keyword, location and employment type.
-- View role, café, salary, experience and skill details.
-- Submit an application with contact details and an optional resume URL.
-- Save cafés to a shortlist.
-- Track application status.
+### Requirements
+- Node.js 20+
+- npm
 
-### Café owner experience
-- Edit a demo business profile.
-- Publish openings.
-- View applications to owner-created roles.
-- Move candidates to Reviewing or Shortlisted.
-- Close openings.
-
-## Run locally
-
-No build step or package installation is required.
-
-1. Clone this repository.
-2. Open `index.html` in a modern browser.
-3. The demo stores sample and user-created data in browser `localStorage`.
-
-Or run a local static server:
+### Start locally
+```bash
+npm install
+cp .env.example .env
+```
+Set `JWT_SECRET` in `.env` to a unique random string of at least 32 characters, then run:
 
 ```bash
-python -m http.server 8000
+npm run dev
 ```
 
-Visit http://localhost:8000.
+Open http://localhost:3000. The API health check is http://localhost:3000/api/health. SQLite creates `data/mise.sqlite` automatically.
 
-## MVP limitations — read before real use
+### API overview
+All request and response bodies are JSON. Authenticated routes require `Authorization: Bearer <token>`.
 
-This is a front-end validation prototype, not a production hiring platform:
-- No real authentication or account separation.
-- Data is stored in the current browser only.
-- Resume upload is represented by an optional resume URL field; actual files are not uploaded.
-- No server-side validation, email notifications, moderation or secure applicant data storage.
-- Sample cafés and vacancies are illustrative demo content, not verified real openings.
-- The candidate and owner interfaces share a demo workspace and are not isolated user roles.
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| GET | /api/health | Public | Health check |
+| POST | /api/auth/register | Public | Create candidate or owner account |
+| POST | /api/auth/login | Public | Sign in |
+| GET | /api/me | Signed in | Current account |
+| GET | /api/businesses | Public | List active businesses |
+| POST | /api/businesses | Owner | Create a business |
+| PATCH | /api/businesses/:id | Owning owner | Update business |
+| GET | /api/jobs | Public | Browse open roles; supports q and location |
+| POST | /api/jobs | Owner | Publish a role for an owned business |
+| PATCH | /api/jobs/:id/status | Owning owner | Open or close a role |
+| POST | /api/jobs/:id/applications | Candidate | Apply to an open role |
+| GET | /api/applications/mine | Candidate | Candidate's applications |
+| GET | /api/owner/applications | Owner | Applications to owner's roles |
+| PATCH | /api/owner/applications/:id | Owning owner | Update application pipeline status |
 
-Do not enter real applicant personal information into this prototype.
+### Example registration
+```bash
+curl -X POST http://localhost:3000/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Aanya Sharma","email":"aanya@example.com","password":"change-this-password","role":"candidate"}'
+```
 
-## Suggested production data model
+## Data model
+- users: candidate/owner roles and hashed passwords
+- businesses: owner-owned profiles; verification flag reserved for a future review workflow
+- jobs: salary range, category, employment type, skills and open/closed status
+- applications: unique candidate/job pair and hiring pipeline status
+- saved_businesses: reserved relationship table
 
-- `profiles`: user identity, role (`candidate` or `owner`), contact and location.
-- `businesses`: owner, name, type, location, cuisine, description and verification status.
-- `jobs`: business, title, category, employment type, salary range, experience, description and status.
-- `candidate_profiles`: skills, experience, availability and portfolio links.
-- `applications`: job, candidate, private resume reference, note, status and timestamps.
-- `saved_businesses`: candidate and business relationship.
+## Security and production notes
+- Passwords are hashed with bcrypt; API access uses signed, expiring JWTs.
+- Owner routes enforce ownership at the database query level; candidate and owner routes are role-gated.
+- Input sizes, payload size, authentication rate and API request rate are limited; Helmet and CORS are enabled.
+- SQLite is suitable for local development and a single-instance pilot. For multi-instance production, migrate to managed PostgreSQL and add automated backups.
+- Resume links are accepted as HTTPS URLs only. This MVP does not upload or securely store resume files. Do not store sensitive applicant documents in public links.
+- No email verification, password reset, refresh-token rotation, account deletion workflow, audit log, moderation queue, verified-business process, or automated notifications yet.
+- The current browser UI is still the original localStorage demo. The API is implemented and documented, but the existing UI has not yet been wired to authenticate against it. Do not enter real applicant data into the demo UI.
+- Before public launch, add TLS, secret management, managed database, private object storage, retention/consent controls, monitoring, backups, and a security review.
 
-## Next milestone
-
-Add Supabase authentication, PostgreSQL persistence, private resume storage, row-level security, verified business accounts, candidate portfolios, consent and retention controls, and server-side application workflows.
+## Frontend prototype
+The original static UI remains available at the root and can still be opened as a localStorage demo. Backend integration is the next frontend milestone.
